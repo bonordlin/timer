@@ -1,7 +1,8 @@
 <!doctype html>
-<html>
+<html lang="sv">
   <head>
-    <title>webtimer.cc - web-based presentation timer</title>
+    <meta charset="utf-8" />
+    <title>Timer – Upphandling24</title>
     <link href="/static/style.css" rel="stylesheet" />
     <script type="text/javascript" src="/static/main.js"></script>
     <meta
@@ -9,21 +10,28 @@
       content="user-scalable=no, maximum-scale=1, minimum-scale=1, viewport-fit=cover, width=device-width"
     />
   </head>
-  <body>
+  <body class="logged-out">
     <div class="container" id="container">
       <div class="splash-display">
+        <div class="logo" role="img" aria-label="Upphandling24"></div>
         <form action="">
           <p>
-            Enter the ID to join a running timer,<br />or choose a new ID to
-            start one.
+            Ange namnet på en timer som är igång,<br />eller hitta på ett nytt
+            (minst fem tecken).
           </p>
           <p>
-            <input placeholder="Session ID" class="key" type="text" /><input
+            <input placeholder="Namn på timern" class="key" type="text" /><input
               type="submit"
-              value="Go"
+              value="Öppna"
             />
           </p>
         </form>
+        <p class="about">
+          <a href="/">Till huvudtimern</a> ·
+          <a href="https://github.com/bonordlin/timer">Källkod</a> · bygger på
+          <a href="https://github.com/gvtulder/webtimer">webtimer</a> av Gijs
+          van Tulder (GPL-3.0)
+        </p>
       </div>
     </div>
     <template id="template-icon-start">
@@ -100,7 +108,7 @@
     </template>
     <script type="text/javascript">
       const router = webtimer.startApp("/", (key) => {
-        return `/${key}/ws`;
+        return key ? `/${key}/ws` : "/ws";
       });
     </script>
   </body>

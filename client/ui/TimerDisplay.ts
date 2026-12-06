@@ -52,7 +52,7 @@ export class TimerDisplay {
 
         // connecting...
         const connecting = document.createElement("div");
-        connecting.innerHTML = "Connecting...";
+        connecting.innerHTML = "Ansluter …";
         connecting.className = "connecting";
         div.appendChild(connecting);
         this.connecting = connecting;
@@ -102,6 +102,7 @@ export class TimerDisplay {
         // show exit
         const exit = document.createElement("button");
         exit.className = "exit-timer";
+        exit.title = "Välj en annan timer";
         exit.appendChild(
             (
                 document.getElementById(
@@ -118,6 +119,7 @@ export class TimerDisplay {
         // show qr code
         const qrShow = document.createElement("button");
         qrShow.className = "qr-show";
+        qrShow.title = "Visa QR-kod";
         qrShow.appendChild(
             (
                 document.getElementById(
@@ -136,6 +138,7 @@ export class TimerDisplay {
         // show full screen
         const fullScreen = document.createElement("button");
         fullScreen.className = "show-fullscreen";
+        fullScreen.title = "Helskärm";
         fullScreen.appendChild(
             (
                 document.getElementById(
@@ -210,9 +213,9 @@ export class TimerDisplay {
             );
 
             if (event.clients == 2) {
-                this.statusBar.innerHTML = "+1 connected";
+                this.statusBar.innerHTML = "+1 ansluten";
             } else if (event.clients && event.clients > 2) {
-                this.statusBar.innerHTML = `+${event.clients - 1} connected`;
+                this.statusBar.innerHTML = `+${event.clients - 1} anslutna`;
             } else {
                 this.statusBar.innerHTML = "";
             }

@@ -18,6 +18,7 @@ import { TimerControllerWebsocket } from "./lib/TimerControllerWebsocket.js";
 import { ControlsDisplay } from "./ui/ControlsDisplay.js";
 import { SplashDisplay } from "./ui/SplashDisplay.js";
 import { Router, WsUrlFunction } from "./ui/Router.js";
+import { showLogin } from "./ui/LoginBar.js";
 
 declare const VERSION: string;
 
@@ -77,6 +78,7 @@ export function startApp(basePath: string, wsUrl: WsUrlFunction): Router {
     });
 
     router.run(basePath, controller, timerDisplay, splashDisplay);
+    showLogin(container);
 
     return router;
 }

@@ -22,6 +22,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// the key of the timer shown at the root address; not a valid key in a URL,
+// so it never collides with a named timer
+const mainTimerKey = "_main"
+
 // check for stale sessions every n seconds
 const CLEANUP_INTERVAL = 300
 
@@ -244,7 +248,7 @@ func (h *Hub) run() {
 			h.logger.Println("Cleaning time!")
 			for key, session := range h.sessions {
 				h.logger.Printf("Session %s: %d clients", key, len(session.clients))
-				if len(session.clients) == 0 && session.lastDisconnect < time.Now().Unix()-CLEANUP_DELAY {
+				if key != mainTimerKey && len(session.clients) == 0 && session.lastDisconnect < time.Now().Unix()-CLEANUP_DELAY {
 					h.logger.Println("Closing session " + key)
 					session.stop()
 					delete(h.sessions, key)

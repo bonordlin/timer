@@ -33,18 +33,33 @@ func addCacheHeaders(next http.Handler) http.Handler {
 }
 
 // RunServer starts a http.Server to server the application and WebSocket.
-func RunServer(addr string, frontend fs.FS, persistencePath string, logger *log.Logger, version string) {
+func RunServer(addr string, frontend fs.FS, persistencePath string, logger *log.Logger, version string, auth *Auth) {
 	hub := newHub(logger, version, persistencePath)
 	go hub.run()
 
-	r := mux.NewRouter()
 	srv := &http.Server{
 		Addr:         addr,
 		WriteTimeout: time.Second * 15,
 		ReadTimeout:  time.Second * 15,
 		IdleTimeout:  time.Second * 60,
-		Handler:      r,
+		Handler:      newHandler(hub, frontend, auth),
 	}
+	logger.Fatal(srv.ListenAndServe())
+}
+
+// addSecurityHeaders keeps the application out of frames on other sites.
+func addSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// newHandler routes the requests of the application.
+func newHandler(hub *Hub, frontend fs.FS, auth *Auth) http.Handler {
+	r := mux.NewRouter()
 
 	serveFile := func(name string) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,11 +68,31 @@ func RunServer(addr string, frontend fs.FS, persistencePath string, logger *log.
 	}
 
 	r.StrictSlash(true)
+	// websocket connects a viewer; only a logged-in user may also send commands.
+	websocket := func(w http.ResponseWriter, r *http.Request, key string) {
+		_, expires, ok := auth.User(r)
+		if !ok {
+			expires = time.Time{}
+		}
+		serveWs(hub, key, expires, w, r)
+	}
+
+	r.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	r.Handle("/auth/login", addCacheHeaders(http.HandlerFunc(auth.handleLogin))).Methods("GET")
+	r.Handle("/auth/google/callback", addCacheHeaders(http.HandlerFunc(auth.handleCallback))).Methods("GET")
+	r.Handle("/auth/me", addCacheHeaders(http.HandlerFunc(auth.handleMe))).Methods("GET")
+	r.Handle("/auth/logout", addCacheHeaders(http.HandlerFunc(auth.handleLogout))).Methods("POST")
+
 	r.Handle("/", addCacheHeaders(serveFile("index.html")))
+	r.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		websocket(w, r, mainTimerKey)
+	})
 	r.PathPrefix("/static/").Handler(addCacheHeaders(http.StripPrefix("/static/", http.FileServerFS(frontend))))
 	r.Handle("/{key:[-a-zA-Z0-9]+}/", addCacheHeaders(serveFile("index.html")))
 	r.Handle("/{key:[-a-zA-Z0-9]+}/ws", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		serveWs(hub, mux.Vars(r)["key"], w, r)
+		websocket(w, r, mux.Vars(r)["key"])
 	}))
-	logger.Fatal(srv.ListenAndServe())
+	return addSecurityHeaders(r)
 }

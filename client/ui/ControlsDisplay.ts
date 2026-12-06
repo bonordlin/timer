@@ -59,7 +59,7 @@ export class ControlsDisplay {
         this.btnReset = addButton(
             main,
             "reset",
-            "Reset",
+            "Nollställ",
             "template-icon-reset",
             () => {
                 this.controller.resetTimer();
@@ -69,7 +69,7 @@ export class ControlsDisplay {
         this.btnPause = addButton(
             main,
             "pause",
-            "Pause",
+            "Pausa",
             "template-icon-pause",
             () => {
                 this.controller.pauseTimer();
@@ -80,7 +80,7 @@ export class ControlsDisplay {
         this.btnStart = addButton(
             main,
             "start",
-            "Start",
+            "Starta",
             "template-icon-start",
             () => {
                 this.controller.startTimer();
@@ -90,7 +90,7 @@ export class ControlsDisplay {
         this.btnBlack = addButton(
             main,
             "black",
-            "Black",
+            "Svart skärm",
             "template-icon-black",
             () => {
                 this.controller.toggleBlack();
@@ -100,12 +100,12 @@ export class ControlsDisplay {
         const secondarySet = new ButtonList("secondarySet");
         secondary.appendChild(secondarySet.element);
 
-        for (const i of [60, 45, 30, 15, 10, 5]) {
+        for (const i of [60, 45, 30, 25, 15, 10, 5]) {
             secondarySet.add(
                 new Button(`set${i}00`, `${i}:00`, null, () => {
                     this.controller.setRemainingSeconds(i * 60);
                 }),
-                i == 15,
+                i == 25,
             );
         }
 

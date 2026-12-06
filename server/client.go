@@ -45,14 +45,17 @@ const (
 	idlePingWait = 3 * time.Second
 )
 
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool { return true },
-}
+// The default origin check refuses connections opened by pages on other sites,
+// which would otherwise ride on the user's login cookie.
+var upgrader = websocket.Upgrader{}
 
 // Client is a middleman between the websocket connection and the hub.
 type Client struct {
 	hub *Hub
 	key string
+
+	// the client may send commands until this time; zero for a viewer
+	controlUntil time.Time
 
 	// The websocket connection.
 	conn *websocket.Conn
@@ -94,6 +97,9 @@ func (c *Client) readPump() {
 		}
 		if len(left) > 0 {
 			log.Println("found leftover bytes decoding message")
+			continue
+		}
+		if !time.Now().Before(c.controlUntil) {
 			continue
 		}
 		command.Key = c.key
@@ -144,13 +150,13 @@ func (c *Client) writePump() {
 }
 
 // serveWs handles websocket requests from the peer.
-func serveWs(hub *Hub, key string, w http.ResponseWriter, r *http.Request) {
+func serveWs(hub *Hub, key string, controlUntil time.Time, w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println(err)
 		return
 	}
-	client := &Client{hub: hub, key: key, conn: conn, send: make(chan *websocket.PreparedMessage, 256)}
+	client := &Client{hub: hub, key: key, controlUntil: controlUntil, conn: conn, send: make(chan *websocket.PreparedMessage, 256)}
 	client.hub.register <- client
 
 	// Allow collection of memory referenced by the caller by doing all work in

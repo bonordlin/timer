@@ -1,3 +1,37 @@
+# timer.upphandling24.se
+
+Upphandling24:s variant av [webtimer](https://github.com/gvtulder/webtimer) av Gijs van Tulder,
+licensierad under GPL-3.0. Ändrad av Upphandling24 från och med 2026-12-06:
+
+- Huvudtimern visas direkt på `/`, utan sessions-ID. Namngivna timrar finns kvar (`/#valj`).
+- Alla kan se tiden, men bara inloggade med ett Google-konto i domänen kan styra
+  (servern ignorerar kommandon från andra).
+- 25:00 är förvald tid.
+- Svenska texter och Upphandling24:s logga, färg och typsnitt (Hind, SIL OFL, se `html/OFL-hind.txt`).
+  Loggan är Upphandling24:s varumärke och omfattas inte av GPL.
+
+## Konfiguration
+
+| Variabel                                   | Värde                                   |
+| ------------------------------------------ | --------------------------------------- |
+| `BASE_URL`                                 | `https://timer.upphandling24.se`        |
+| `APP_SECRET`                               | minst 32 slumpade tecken                |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth-klient av typen _Web application_ |
+| `ALLOWED_DOMAIN`                           | `upphandling24.se` (förval)             |
+
+Omdirigerings-URI i Google: `<BASE_URL>/auth/google/callback`. Utan konfiguration kan ingen styra.
+
+## Drift
+
+`docker build .` bygger gränssnittet, kör testerna och lägger servern i en tom avbild. Port 8000,
+beständig volym på `/data`, hälsokontrollen i Coolify avstängd (avbilden saknar curl och wget).
+
+Lokalt utan Google: `DEV_LOGIN=1` och `BASE_URL=http://localhost:<port>`.
+
+---
+
+Nedan följer originalets README.
+
 # webtimer.cc
 
 [webtimer.cc](https://webtimer.cc/) is a simple, free, web-based presentation timer with remote control.

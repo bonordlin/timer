@@ -36,10 +36,7 @@ var persistencePath string
 var showVersion bool
 var showLicense bool
 
-//go:embed dist/frontend/index.html
-//go:embed dist/frontend/style.css
-//go:embed dist/frontend/main.js
-//go:embed dist/frontend/inter.woff2
+//go:embed dist/frontend
 //go:embed html/all-licenses.txt
 var embedFrontend embed.FS
 
@@ -80,6 +77,13 @@ func listAddresses(logger *log.Logger) []net.IP {
 	}
 
 	return ipAddresses
+}
+
+func envOr(name string, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
 }
 
 func main() {
@@ -138,5 +142,16 @@ func main() {
 		"  └───────────────────────────────────────────────────────────────┘\n\n")
 
 	logger.SetFlags(log.LstdFlags)
-	server.RunServer(addr, frontend, persistencePath, logger, Version)
+	auth := server.NewAuth(server.AuthConfig{
+		ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+		ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+		BaseURL:      os.Getenv("BASE_URL"),
+		Domain:       envOr("ALLOWED_DOMAIN", "upphandling24.se"),
+		Secret:       os.Getenv("APP_SECRET"),
+		DevLogin:     os.Getenv("DEV_LOGIN") == "1",
+	}, logger)
+	for _, warning := range auth.Warnings() {
+		logger.Println("Warning:", warning)
+	}
+	server.RunServer(addr, frontend, persistencePath, logger, Version, auth)
 }

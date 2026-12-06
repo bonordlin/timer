@@ -36,10 +36,27 @@ $qr-fg-color: hsl(0deg, 0%, 0%);
 
 $splash-input-text-bg-color: hsl(0deg, 0%, 80%);
 
+$brand-color: #bc1211;
+$brand-dark-color: #8f0d0c;
+
 $layout-breakpoint-width-500px: 500px;
 $layout-breakpoint-width-700px: 700px;
 $layout-breakpoint-width-800px: 800px;
 $layout-breakpoint-height-580px: 580px;
+
+@font-face {
+  font-family: "Hind";
+  font-weight: 400;
+  font-display: swap;
+  src: url(hind-400.woff2) format("woff2");
+}
+
+@font-face {
+  font-family: "Hind";
+  font-weight: 600;
+  font-display: swap;
+  src: url(hind-600.woff2) format("woff2");
+}
 
 /* @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap'); */
 /* latin */
@@ -56,7 +73,7 @@ $layout-breakpoint-height-580px: 580px;
 }
 
 body {
-  font-family: "Inter", sans-serif;
+  font-family: "Hind", sans-serif;
   font-variant-numeric: tabular-nums;
   font-size: 18px;
   background: $body-bg-color;
@@ -127,6 +144,7 @@ body {
   }
 
   .time {
+    font-family: "Inter", sans-serif;
     height: 100%;
     margin: 0 10vw;
     color: $timer-card-fg-color;
@@ -617,4 +635,118 @@ body {
       flex-shrink: 1;
     }
   }
+}
+
+/******************************
+ * Upphandling24: brand and login.
+ */
+
+.controls button,
+.splash-display input,
+.login-bar button {
+  font-family: "Hind", sans-serif;
+}
+
+.controls.main button.button-start {
+  background: $brand-color;
+  fill: #fff;
+
+  &:active {
+    background: $brand-dark-color;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: $brand-dark-color;
+    }
+  }
+}
+
+.splash-display {
+  align-items: center;
+
+  .logo {
+    width: min(360px, 80vw);
+    aspect-ratio: 5 / 1;
+    background: url(logo.svg) center / contain no-repeat;
+  }
+
+  input[type="submit"] {
+    background: $brand-color;
+    border-color: $brand-color;
+    color: #fff;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
+  p.about {
+    font-size: 16px;
+  }
+
+  a {
+    color: hsl(0deg, 0%, 75%);
+  }
+}
+
+.login-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 10px 2vh;
+  font-size: 16px;
+
+  .login {
+    display: none;
+    background: $brand-color;
+    color: #fff;
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-size: 20px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      background: $brand-dark-color;
+    }
+  }
+
+  button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+  }
+}
+
+/* A viewer sees the time and a way to log in, but no controls. */
+.logged-out {
+  .controls-display {
+    display: none;
+  }
+
+  .login-bar {
+    padding-top: 2vh;
+
+    .login {
+      display: inline-block;
+    }
+
+    .account {
+      display: none;
+    }
+  }
+}
+
+.show-splash .login-bar,
+.fullscreen .login-bar {
+  display: none;
 }

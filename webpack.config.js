@@ -7,8 +7,16 @@ import LicensePlugin from "webpack-license-plugin";
 
 const __dirname = import.meta.dirname;
 
-function git(command) {
-  return child_process.execSync(`git ${command}`, { encoding: "utf8" }).trim();
+// The Docker build has no git history, so the version can be passed in.
+function version() {
+  if (process.env.VERSION) return process.env.VERSION;
+  try {
+    return child_process
+      .execSync("git describe --always --dirty", { encoding: "utf8" })
+      .trim();
+  } catch {
+    return "okänd";
+  }
 }
 
 export default {
@@ -27,7 +35,7 @@ export default {
         use: [MiniCssExtractPlugin.loader, "css-loader", "sass-loader"],
       },
       {
-        test: /\.(woff|woff2|eot|ttf|otf)$/i,
+        test: /\.(woff|woff2|eot|ttf|otf|svg)$/i,
         type: "asset/resource",
       },
       {
@@ -56,7 +64,7 @@ export default {
   },
   plugins: [
     new webpack.DefinePlugin({
-      VERSION: JSON.stringify(git("describe --always --dirty")),
+      VERSION: JSON.stringify(version()),
     }),
     new MiniCssExtractPlugin({
       filename: "style.css",

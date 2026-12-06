@@ -17,6 +17,8 @@ import { TimerController } from "../lib/TimerController.js";
 import { SplashDisplay } from "./SplashDisplay.js";
 import { TimerDisplay } from "./TimerDisplay.js";
 
+const SPLASH_HASH = "valj";
+
 export type WsUrlFunction = (key: string) => string;
 
 export class Router {
@@ -60,23 +62,20 @@ export class Router {
         }
         path = path.replace(this.basePathRegexp, "");
 
-        if (path == "") {
-            // root
-            let key = window.location.hash;
-            if (key && key != "#") {
-                key = key.replace("#", "");
-            }
+        if (path == "" && !window.location.hash) {
+            // the main timer, which needs no session ID
+            this.showTimer("");
+        } else if (path == "") {
+            // choose another timer: /#valj, or /#<id> to prefill the ID
+            let key = window.location.hash.replace("#", "");
+            if (key == SPLASH_HASH) key = "";
             document.body.classList.add("show-splash");
             document.body.classList.remove("show-timer");
             this.timerController?.disconnect();
             this.splashDisplay?.activate(key);
         } else if (path.match("^[-a-zA-Z0-9]{5,}/$")) {
             // subdir
-            const key = path.replace("/", "");
-            document.body.classList.add("show-timer");
-            document.body.classList.remove("show-splash");
-            this.timerController?.connect(this.wsUrl(key));
-            this.timerDisplay?.activate();
+            this.showTimer(path.replace("/", ""));
         } else if (path.match("^[-a-zA-Z0-9]{5,}$")) {
             // add trailing slash
             this.navigateTo(`${this.basePath}${path}/`);
@@ -85,12 +84,20 @@ export class Router {
         }
     }
 
+    private showTimer(key: string): void {
+        document.body.classList.add("show-timer");
+        document.body.classList.remove("show-splash");
+        this.timerController?.disconnect();
+        this.timerController?.connect(this.wsUrl(key));
+        this.timerDisplay?.activate();
+    }
+
     navigateTo(url: string): void {
         history.pushState({}, "", url);
         this.handle();
     }
 
     navigateToSplash(): void {
-        this.navigateTo(this.basePath);
+        this.navigateTo(`${this.basePath}#${SPLASH_HASH}`);
     }
 }
