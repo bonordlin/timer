@@ -34,51 +34,32 @@ const CLEANUP_DELAY = 600
 
 // A Session represents a timer session with a Timer followed by one or more Clients.
 //
-// The session runs a goroutine that broadcasts timer events to the clients.
+// Everything in a Session (the Timer, the clients) is read and written only by
+// the Hub goroutine. Earlier versions ran a TimerWatch and a Session goroutine
+// per timer, connected by unbuffered channels; a command arriving while a
+// one-second update was on its way deadlocked all three, and the Timer fields
+// and the clients map were read from other goroutines without locks.
 type Session struct {
 	key            string               // the key identifying the timer
 	timer          *Timer               // the Timer
-	watch          *TimerWatch          // the TimerWatch for the Timer
-	done           chan struct{}        // channel to stop the Session's goroutine
 	clients        map[*Client]struct{} // the clients connected to this timer
 	lastDisconnect int64                // the time when the last remaining client disconnected
+	lastState      TimerState           // the state last sent to the clients
 }
 
 func newSession(h *Hub, key string) *Session {
-	timer := NewTimer()
-	watch := NewTimerWatch(timer)
 	session := &Session{
 		key:            key,
-		timer:          timer,
-		watch:          watch,
-		done:           make(chan struct{}),
+		timer:          NewTimer(),
 		clients:        make(map[*Client]struct{}),
 		lastDisconnect: time.Now().Unix(),
 	}
 	h.sessions[key] = session
-
-	watch.Start()
-	go func() {
-		for {
-			select {
-			case s := <-watch.C:
-				h.broadcast <- TimerStateMessage{
-					Key:              key,
-					Active:           s.Active,
-					Black:            s.Black,
-					Countdown:        s.Countdown,
-					Running:          s.Running,
-					RemainingSeconds: s.Remaining,
-					Clients:          len(session.clients),
-				}
-			case <-session.done:
-				return
-			}
-		}
-	}()
-
 	return session
 }
+
+// TICK_INTERVAL is how often the Hub looks for timer changes (a running timer changes every second).
+const TICK_INTERVAL = 200 * time.Millisecond
 
 // deleteClient removes a client from this session.
 func (s *Session) deleteClient(client *Client) {
@@ -88,17 +69,10 @@ func (s *Session) deleteClient(client *Client) {
 	}
 }
 
-// stop stops the TimerWatch and ends the session's goroutine.
-func (s *Session) stop() {
-	s.watch.Stop()
-	s.done <- struct{}{}
-}
-
 // The Hub manages the list of timer Sessions and the Clients connected to the WebSocket.
 type Hub struct {
 	logger          *log.Logger                // the server's logger
 	persistencePath string                     // the path to the JSON state file, or nil
-	broadcast       chan TimerStateMessage     // channel for messages to be sent to clients
 	commands        chan CommandMessage        // channel for commands sent by the clients
 	sessions        map[string]*Session        // set of running sessions mapped by key
 	clients         map[*Client]struct{}       // set of connected clients
@@ -119,7 +93,6 @@ func newHub(logger *log.Logger, version string, persistencePath string) *Hub {
 	return &Hub{
 		logger:          logger,
 		persistencePath: persistencePath,
-		broadcast:       make(chan TimerStateMessage),
 		commands:        make(chan CommandMessage),
 		sessions:        make(map[string]*Session),
 		register:        make(chan *Client),
@@ -142,6 +115,7 @@ func (h *Hub) getSession(key string) *Session {
 // sendUpdate composes a TimerStateMessage and queues it for the clients.
 func (h *Hub) sendUpdate(session *Session) {
 	s := session.timer.State()
+	session.lastState = s
 	msg := TimerStateMessage{
 		Key:              session.key,
 		Active:           s.Active,
@@ -192,6 +166,8 @@ func (h *Hub) run() {
 	}
 
 	h.cleanup = time.NewTicker(CLEANUP_INTERVAL * time.Second)
+	tick := time.NewTicker(TICK_INTERVAL)
+	defer tick.Stop()
 	for {
 		select {
 		// handle connecting clients
@@ -214,13 +190,18 @@ func (h *Hub) run() {
 				h.sendUpdate(session)
 			}
 
-		// handle timer state updates
-		case msg := <-h.broadcast:
-			h.sendToClients(msg)
+		// send updates for timers whose state changed (a running timer every second)
+		case <-tick.C:
+			for _, session := range h.sessions {
+				if len(session.clients) > 0 && session.timer.State() != session.lastState {
+					h.sendUpdate(session)
+				}
+			}
 
 		// handle commands from clients
 		case cmd := <-h.commands:
-			timer := h.getSession(cmd.Key).timer
+			session := h.getSession(cmd.Key)
+			timer := session.timer
 			switch cmd.Command {
 			case "start":
 				timer.Start()
@@ -239,6 +220,9 @@ func (h *Hub) run() {
 			case "toggleblack":
 				timer.ToggleBlack()
 			}
+			if session.timer.State() != session.lastState {
+				h.sendUpdate(session)
+			}
 			if persistenceLoop != nil {
 				persistenceLoop.Save(*h.serialize())
 			}
@@ -250,7 +234,6 @@ func (h *Hub) run() {
 				h.logger.Printf("Session %s: %d clients", key, len(session.clients))
 				if key != mainTimerKey && len(session.clients) == 0 && session.lastDisconnect < time.Now().Unix()-CLEANUP_DELAY {
 					h.logger.Println("Closing session " + key)
-					session.stop()
 					delete(h.sessions, key)
 				}
 			}

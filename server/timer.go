@@ -38,7 +38,8 @@ type TimerState struct {
 
 // A Timer is a timer with its corresponding state.
 //
-// The Timer sends a message to channel C when its state is changed (start/stop/add/set/etc.).
+// The Timer is owned by the Hub goroutine; it has no locks and no channels.
+// The Hub compares State() after each command and on its ticker.
 //
 // The timer keeps track of the remaining time as follows:
 //
@@ -49,7 +50,6 @@ type TimerState struct {
 //  2. If the timer is paused, startTime is set to 0.
 //     remainingAtStart is set to the number of milliseconds remaining on the clock.
 type Timer struct {
-	C                chan struct{} // channel for timer updates
 	black            bool          // true when in black-screen mode
 	countdown        bool          // true when in countdown mode
 	startTime        int64         // if the timer is running, the time when when the current run started, otherwise 0
@@ -57,7 +57,7 @@ type Timer struct {
 }
 
 func NewTimer() *Timer {
-	return &Timer{C: make(chan struct{})}
+	return &Timer{}
 }
 
 // Active returns true if the timer is running or shows a time other than 0, false if it has been reset or never been run.
@@ -111,7 +111,6 @@ func (t *Timer) SetRemaining(s int64) {
 	if t.Remaining() > 0 {
 		t.countdown = true
 	}
-	t.C <- struct{}{}
 }
 
 // AddRemaining adds s seconds to the timer (s can be negative).
@@ -120,14 +119,12 @@ func (t *Timer) AddRemaining(s int64) {
 	if t.Remaining() > 0 {
 		t.countdown = true
 	}
-	t.C <- struct{}{}
 }
 
 // Start starts the timer, if it is not already running.
 func (t *Timer) Start() {
 	if t.startTime == 0 {
 		t.startTime = time.Now().UnixMilli()
-		t.C <- struct{}{}
 	}
 }
 
@@ -136,7 +133,6 @@ func (t *Timer) Pause() {
 	if t.Running() {
 		t.remainingAtStart = t.remainingAtStart - (time.Now().UnixMilli() - t.startTime)
 		t.startTime = 0
-		t.C <- struct{}{}
 	}
 }
 
@@ -146,21 +142,18 @@ func (t *Timer) Reset() {
 		t.startTime = 0
 		t.remainingAtStart = 0
 		t.countdown = false
-		t.C <- struct{}{}
 	}
 }
 
 // ToggleBlack toggles to/from black-screen mode.
 func (t *Timer) ToggleBlack() {
 	t.black = !t.black
-	t.C <- struct{}{}
 }
 
 // BlackOn enables black-screen mode.
 func (t *Timer) BlackOn() {
 	if !t.black {
 		t.black = true
-		t.C <- struct{}{}
 	}
 }
 
@@ -168,6 +161,5 @@ func (t *Timer) BlackOn() {
 func (t *Timer) BlackOff() {
 	if t.black {
 		t.black = false
-		t.C <- struct{}{}
 	}
 }

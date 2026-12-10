@@ -18,7 +18,7 @@ COPY main.go ./
 COPY server/ server/
 COPY html/all-licenses.txt html/
 COPY --from=frontend /app/dist/frontend dist/frontend
-RUN go vet ./... && go test ./...
+RUN apk add --no-cache build-base && go vet ./... && CGO_ENABLED=1 go test -race -timeout 120s ./...
 RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.Version=${VERSION}" -o webtimer .
 RUN mkdir /data
 
