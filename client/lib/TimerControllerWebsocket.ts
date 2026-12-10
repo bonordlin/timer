@@ -48,12 +48,22 @@ export class TimerControllerWebsocket implements TimerController {
      */
     connect(url: string): void {
         this.url = url;
-        this.ws = new WebSocket(this.url);
+        const ws = new WebSocket(this.url);
+        // Binärt som ArrayBuffer: avkodningen blir synkron, så ett meddelande kan inte komma fram
+        // efter disconnect() eller ett byte av timer (Gemini 2.5).
+        ws.binaryType = "arraybuffer";
+        this.ws = ws;
         const reconnect = (): void => {
-            this.ws?.close();
+            if (this.ws !== ws || this.url !== url) {
+                return;
+            }
+            ws.close();
             this.connect(url);
         };
-        this.ws.addEventListener("message", async (ev: MessageEvent) => {
+        ws.addEventListener("message", (ev: MessageEvent) => {
+            if (this.ws !== ws) {
+                return;
+            }
             let msg: {
                 version?: string;
                 a?: boolean;
@@ -63,12 +73,12 @@ export class TimerControllerWebsocket implements TimerController {
                 s?: number;
                 C?: number;
             } | null = null;
-            if (ev.data instanceof Blob) {
-                msg = decoder.decode(
-                    await (ev.data as Blob).arrayBuffer(),
-                ) as object;
-            } else if (ev.data instanceof ArrayBuffer) {
-                msg = decoder.decode(ev.data) as object;
+            if (ev.data instanceof ArrayBuffer) {
+                try {
+                    msg = decoder.decode(ev.data) as object;
+                } catch (err) {
+                    console.warn("Could not decode timer message", err);
+                }
             }
             if (msg?.version) {
                 console.log(
@@ -111,7 +121,9 @@ export class TimerControllerWebsocket implements TimerController {
     }
 
     private send(msg: unknown): void {
-        this.ws?.send(encoder.encode(msg));
+        if (this.ws?.readyState === WebSocket.OPEN) {
+            this.ws.send(encoder.encode(msg));
+        }
     }
 
     setRemainingSeconds(seconds: number): void {
