@@ -84,3 +84,45 @@ func TestHubUnderLoadDoesNotDeadlock(t *testing.T) {
 		}
 	}
 }
+
+// Viewers who are not logged in may not create sessions beyond MAX_SESSIONS (Gemini 2.4).
+func TestAnonymousViewersCannotCreateUnlimitedSessions(t *testing.T) {
+	gammal := MAX_SESSIONS
+	MAX_SESSIONS = 3
+	defer func() { MAX_SESSIONS = gammal }()
+	hub := newHub(log.New(io.Discard, "", 0), "test", "")
+	go hub.run()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		until := time.Time{}
+		if r.URL.Query().Get("inloggad") == "1" {
+			until = time.Now().Add(time.Hour)
+		}
+		serveWs(hub, r.URL.Query().Get("k"), until, w, r)
+	}))
+	defer srv.Close()
+	url := "ws" + strings.TrimPrefix(srv.URL, "http")
+	oppen := func(q string) bool {
+		conn, _, err := websocket.DefaultDialer.Dial(url+"?"+q, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		_, _, err = conn.ReadMessage() // the welcome message, or a close
+		return err == nil
+	}
+	for _, k := range []string{"nyckel1", "nyckel2", "nyckel3"} {
+		if !oppen("k=" + k) {
+			t.Fatalf("%s: under the cap a viewer must get a session", k)
+		}
+	}
+	if oppen("k=nyckel4") {
+		t.Fatal("a fourth session was created by a viewer who is not logged in")
+	}
+	if !oppen("k=nyckel1") {
+		t.Fatal("an existing session must still accept viewers")
+	}
+	if !oppen("k=nyckel5&inloggad=1") {
+		t.Fatal("a logged-in user must be able to create a session")
+	}
+}

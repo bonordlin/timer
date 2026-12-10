@@ -32,6 +32,11 @@ const CLEANUP_INTERVAL = 300
 // remove stale sessions after at least n seconds since the last client left
 const CLEANUP_DELAY = 600
 
+// MAX_SESSIONS caps the number of timers. Anyone may open a viewer for any key, so without a cap a
+// script could create sessions (and rows in the state file) without end. A logged-in user may always
+// create one.
+var MAX_SESSIONS = 300
+
 // A Session represents a timer session with a Timer followed by one or more Clients.
 //
 // Everything in a Session (the Timer, the clients) is read and written only by
@@ -172,6 +177,11 @@ func (h *Hub) run() {
 		select {
 		// handle connecting clients
 		case client := <-h.register:
+			if _, finns := h.sessions[client.key]; !finns && len(h.sessions) >= MAX_SESSIONS && !time.Now().Before(client.controlUntil) {
+				h.logger.Printf("Refusing new session [%s] for %s: %d sessions\n", client.key, client.conn.RemoteAddr(), len(h.sessions))
+				close(client.send) // writePump closes the connection
+				continue
+			}
 			h.clients[client] = struct{}{}
 			session := h.getSession(client.key)
 			session.clients[client] = struct{}{}

@@ -90,8 +90,9 @@ func newHandler(hub *Hub, frontend fs.FS, auth *Auth) http.Handler {
 		websocket(w, r, mainTimerKey)
 	})
 	r.PathPrefix("/static/").Handler(addCacheHeaders(http.StripPrefix("/static/", http.FileServerFS(frontend))))
-	r.Handle("/{key:[-a-zA-Z0-9]+}/", addCacheHeaders(serveFile("index.html")))
-	r.Handle("/{key:[-a-zA-Z0-9]+}/ws", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// Same rule as the client (Router.ts: at least 5 characters), with an upper limit.
+	r.Handle("/{key:[-a-zA-Z0-9]{5,40}}/", addCacheHeaders(serveFile("index.html")))
+	r.Handle("/{key:[-a-zA-Z0-9]{5,40}}/ws", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		websocket(w, r, mux.Vars(r)["key"])
 	}))
 	return addSecurityHeaders(r)
